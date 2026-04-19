@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz App Tester</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --indigo:   #6366f1;
+      --indigo-lt:#e0e7ff;
+      --indigo-dk:#4338ca;
+      --green:    #22c55e;
+      --green-lt: #dcfce7;
+      --red:      #ef4444;
+      --red-lt:   #fee2e2;
+      --amber:    #f59e0b;
+      --slate-9:  #0f172a;
+      --slate-7:  #334155;
+      --slate-5:  #64748b;
+      --slate-3:  #cbd5e1;
+      --slate-1:  #f1f5f9;
+      --bg:       #f0f4ff;
+      --white:    #ffffff;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--slate-9);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px 64px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--indigo);
+      margin-bottom: 4px;
+    }
+    .subtitle { font-size: .85rem; color: var(--slate-5); margin-bottom: 32px; }
+
+    /* ── Panels ── */
+    .panel {
+      width: 100%;
+      max-width: 640px;
+      background: var(--white);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 4px 24px rgba(99,102,241,.10);
+    }
+
+    /* ── JSON editor ── */
+    #editor-panel label {
+      display: block;
+      font-size: .8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--slate-5);
+      margin-bottom: 8px;
+    }
+    #json-input {
+      width: 100%;
+      height: 220px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+      font-size: .82rem;
+      line-height: 1.55;
+      border: 2px solid var(--slate-3);
+      border-radius: 10px;
+      padding: 12px;
+      resize: vertical;
+      outline: none;
+      color: var(--slate-7);
+      background: var(--slate-1);
+      transition: border-color .2s;
+    }
+    #json-input:focus { border-color: var(--indigo); }
+    #json-error {
+      margin-top: 6px;
+      font-size: .8rem;
+      color: var(--red);
+      min-height: 18px;
+    }
+    .btn-primary {
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px;
+      background: var(--indigo);
+      color: var(--white);
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+    }
+    .btn-primary:hover  { background: var(--indigo-dk); }
+    .btn-primary:active { transform: scale(.98); }
+    .btn-primary:disabled { background: #c7d2fe; cursor: not-allowed; transform: none; }
+
+    /* ── Quiz panel ── */
+    #quiz-panel { display: none; }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--slate-3);
+      border-radius: 99px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--indigo);
+      border-radius: 99px;
+      transition: width .3s ease;
+    }
+
+    .q-counter {
+      font-size: .75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--slate-5);
+      margin-bottom: 10px;
+    }
+    .q-prompt {
+      font-size: 1.2rem;
+      font-weight: 700;
+      line-height: 1.5;
+      margin-bottom: 6px;
+    }
+    .q-type-hint {
+      font-size: .78rem;
+      color: var(--indigo);
+      font-style: italic;
+      margin-bottom: 18px;
+    }
+
+    /* ── Choices ── */
+    .choices { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+    .choice {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 16px;
+      border: 2px solid var(--slate-3);
+      border-radius: 10px;
+      cursor: pointer;
+      background: var(--white);
+      transition: border-color .15s, background .15s;
+      user-select: none;
+    }
+    .choice:hover { border-color: var(--indigo); background: var(--indigo-lt); }
+    .choice.selected {
+      border-color: var(--indigo);
+      background: var(--indigo-lt);
+    }
+    .choice-marker {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--slate-3);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .75rem;
+      font-weight: 800;
+      transition: all .15s;
+    }
+    .choice.multi .choice-marker { border-radius: 6px; }
+    .choice.selected .choice-marker {
+      border-color: var(--indigo);
+      background: var(--indigo);
+      color: var(--white);
+    }
+    .choice-text { font-size: .95rem; color: var(--slate-7); }
+
+    /* ── Summary panel ── */
+    #summary-panel { display: none; }
+
+    .score-banner {
+      background: var(--indigo);
+      border-radius: 14px;
+      padding: 28px;
+      text-align: center;
+      margin-bottom: 28px;
+      color: var(--white);
+    }
+    .score-banner .label  { font-size: .85rem; font-weight: 600; color: var(--indigo-lt); margin-bottom: 6px; }
+    .score-banner .value  { font-size: 3rem; font-weight: 800; line-height: 1; }
+    .score-banner .pct    { font-size: 1.15rem; font-weight: 600; color: var(--indigo-lt); margin-top: 4px; }
+
+    .q-result {
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      border-left: 5px solid transparent;
+      background: var(--white);
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    }
+    .q-result.correct   { border-left-color: var(--green); }
+    .q-result.incorrect { border-left-color: var(--red); }
+
+    .q-result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .badge {
+      font-size: .72rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .badge.correct   { background: var(--green-lt); color: #15803d; }
+    .badge.incorrect { background: var(--red-lt);   color: #b91c1c; }
+    .q-num { font-size: .75rem; color: var(--slate-5); font-weight: 600; }
+
+    .q-result-prompt {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--slate-9);
+    }
+    .q-result-type {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--slate-5);
+      font-style: italic;
+      margin-bottom: 14px;
+    }
+
+    .result-choices { display: flex; flex-direction: column; gap: 6px; }
+    .result-choice {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: .9rem;
+      line-height: 1.45;
+      padding: 4px 0;
+    }
+    .rc-icon { flex-shrink: 0; font-size: .9rem; width: 20px; text-align: center; }
+    .rc-text  { color: var(--slate-7); }
+    /* correct + chosen */
+    .rc-correct-selected .rc-text  { font-weight: 800; color: #16a34a; }
+    /* wrong + chosen */
+    .rc-wrong-selected .rc-text    { text-decoration: line-through; color: var(--red); }
+    /* correct but NOT chosen */
+    .rc-correct-missed .rc-text    { text-decoration: underline; color: var(--amber); font-style: italic; }
+
+    .reset-btn {
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Quiz App Tester</h1>
+<p class="subtitle">Paste your questions JSON below and press Start Quiz</p>
+
+<!-- ── Editor panel ─────────────────────────────────── -->
+<div class="panel" id="editor-panel">
+  <label for="json-input">Questions JSON</label>
+  <textarea id="json-input" spellcheck="false">[
+  {
+    "prompt": "What is the mascot of the University of Central Florida (UCF)?",
+    "type": "multiple-choice",
+    "choices": ["A Knight", "A Devil", "A Dog", "A Horse"],
+    "correct": 0
+  },
+  {
+    "prompt": "What are the official colors of the UCF Knights sports teams?",
+    "type": "multiple-answer",
+    "choices": ["Black", "Gold", "Blue", "Red"],
+    "correct": [0, 1]
+  },
+  {
+    "prompt": "True or False: The UCF Knights athletic program was formed in the 1960s.",
+    "type": "true-false",
+    "choices": ["True", "False"],
+    "correct": 0
+  },
+  {
+    "prompt": "The UCF Knights compete in what division of college sports?",
+    "type": "multiple-choice",
+    "choices": ["Division I", "Division II", "Division III", "NAIA"],
+    "correct": 0
+  },
+  {
+    "prompt": "True or False: UCF's previous mascot was an astronaut.",
+    "type": "true-false",
+    "choices": ["True", "False"],
+    "correct": 0
+  }
+]</textarea>
+  <div id="json-error"></div>
+  <button class="btn-primary" id="start-btn">Start Quiz →</button>
+</div>
+
+<!-- ── Quiz panel ────────────────────────────────────── -->
+<div class="panel" id="quiz-panel">
+  <div class="progress-bar-track">
+    <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+  <div class="q-counter" id="q-counter"></div>
+  <div class="q-prompt"  id="q-prompt"></div>
+  <div class="q-type-hint" id="q-hint"></div>
+  <div class="choices" id="choices"></div>
+  <button class="btn-primary" id="next-btn" data-testid="next-question" disabled>Next Question →</button>
+</div>
+
+<!-- ── Summary panel ─────────────────────────────────── -->
+<div class="panel" id="summary-panel">
+  <div class="score-banner">
+    <div class="label">Quiz Complete!</div>
+    <div class="value" id="total"></div>
+    <div class="pct"  id="score-pct"></div>
+  </div>
+  <div id="results-list"></div>
+  <button class="btn-primary reset-btn" id="reset-btn">← Try Again / New JSON</button>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let questions = [];
+  let currentIndex = 0;
+  let answers = [];       // one entry per question: number | number[]
+  let currentAnswer = null; // staged for the active question
+
+  // ── DOM refs ───────────────────────────────────────────────────────────────
+  const editorPanel  = document.getElementById('editor-panel');
+  const quizPanel    = document.getElementById('quiz-panel');
+  const summaryPanel = document.getElementById('summary-panel');
+
+  const jsonInput    = document.getElementById('json-input');
+  const jsonError    = document.getElementById('json-error');
+  const startBtn     = document.getElementById('start-btn');
+
+  const progressFill = document.getElementById('progress-fill');
+  const qCounter     = document.getElementById('q-counter');
+  const qPrompt      = document.getElementById('q-prompt');
+  const qHint        = document.getElementById('q-hint');
+  const choicesEl    = document.getElementById('choices');
+  const nextBtn      = document.getElementById('next-btn');
+
+  const totalEl      = document.getElementById('total');
+  const scorePctEl   = document.getElementById('score-pct');
+  const resultsEl    = document.getElementById('results-list');
+  const resetBtn     = document.getElementById('reset-btn');
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function isChoiceCorrect(q, i) {
+    return Array.isArray(q.correct) ? q.correct.includes(i) : q.correct === i;
+  }
+
+  function isChoiceSelected(q, answer, i) {
+    return Array.isArray(answer) ? answer.includes(i) : answer === i;
+  }
+
+  function questionCorrect(q, answer) {
+    if (Array.isArray(q.correct)) {
+      if (!Array.isArray(answer)) return false;
+      const a = [...q.correct].sort((x,y) => x-y);
+      const b = [...answer].sort((x,y) => x-y);
+      return a.length === b.length && a.every((v,i) => v === b[i]);
+    }
+    return answer === q.correct;
+  }
+
+  function show(panel) {
+    [editorPanel, quizPanel, summaryPanel].forEach(p => p.style.display = 'none');
+    panel.style.display = 'block';
+  }
+
+  // ── Start quiz ─────────────────────────────────────────────────────────────
+  startBtn.addEventListener('click', () => {
+    jsonError.textContent = '';
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonInput.value);
+    } catch (e) {
+      jsonError.textContent = '✗ Invalid JSON: ' + e.message;
+      return;
+    }
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      jsonError.textContent = '✗ JSON must be a non-empty array of questions.';
+      return;
+    }
+    questions = parsed;
+    currentIndex = 0;
+    answers = [];
+    show(quizPanel);
+    renderQuestion();
+  });
+
+  // ── Render question ────────────────────────────────────────────────────────
+  function renderQuestion() {
+    const q = questions[currentIndex];
+    const isMulti = q.type === 'multiple-answer';
+    currentAnswer = isMulti ? [] : null;
+
+    // Progress
+    const pct = (currentIndex / questions.length) * 100;
+    progressFill.style.width = pct + '%';
+
+    qCounter.textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+    qPrompt.textContent  = q.prompt;
+    qHint.textContent    = isMulti ? 'Select all that apply' : '';
+    qHint.style.display  = isMulti ? 'block' : 'none';
+
+    nextBtn.disabled = true;
+    nextBtn.textContent = currentIndex === questions.length - 1 ? 'See Results' : 'Next Question →';
+
+    // Build choices
+    choicesEl.innerHTML = '';
+    q.choices.forEach((text, i) => {
+      const div = document.createElement('div');
+      div.className = 'choice' + (isMulti ? ' multi' : '');
+      div.dataset.index = i;
+
+      const marker = document.createElement('div');
+      marker.className = 'choice-marker';
+      marker.textContent = isMulti ? '' : String.fromCharCode(65 + i); // A B C D …
+
+      const label = document.createElement('span');
+      label.className = 'choice-text';
+      label.textContent = text;
+
+      div.appendChild(marker);
+      div.appendChild(label);
+      div.addEventListener('click', () => selectChoice(i, isMulti));
+      choicesEl.appendChild(div);
+    });
+  }
+
+  function selectChoice(idx, isMulti) {
+    const choiceDivs = choicesEl.querySelectorAll('.choice');
+
+    if (isMulti) {
+      // Toggle
+      const pos = currentAnswer.indexOf(idx);
+      if (pos === -1) currentAnswer.push(idx);
+      else currentAnswer.splice(pos, 1);
+
+      choiceDivs.forEach((div, i) => {
+        div.classList.toggle('selected', currentAnswer.includes(i));
+      });
+      nextBtn.disabled = currentAnswer.length === 0;
+    } else {
+      currentAnswer = idx;
+      choiceDivs.forEach((div, i) => {
+        div.classList.toggle('selected', i === idx);
+      });
+      nextBtn.disabled = false;
+    }
+  }
+
+  // ── Next / finish ──────────────────────────────────────────────────────────
+  nextBtn.addEventListener('click', () => {
+    answers.push(Array.isArray(currentAnswer) ? [...currentAnswer] : currentAnswer);
+    const isLast = currentIndex === questions.length - 1;
+    if (isLast) {
+      showSummary();
+    } else {
+      currentIndex++;
+      renderQuestion();
+    }
+  });
+
+  // ── Summary ────────────────────────────────────────────────────────────────
+  function showSummary() {
+    progressFill.style.width = '100%';
+
+    const score = questions.reduce((acc, q, i) => acc + (questionCorrect(q, answers[i]) ? 1 : 0), 0);
+    const total = questions.length;
+    const pct   = Math.round((score / total) * 100);
+
+    totalEl.textContent    = `${score} / ${total}`;
+    scorePctEl.textContent = `${pct}%`;
+
+    resultsEl.innerHTML = '';
+    questions.forEach((q, qi) => {
+      const correct = questionCorrect(q, answers[qi]);
+      const card = document.createElement('div');
+      card.className = `q-result ${correct ? 'correct' : 'incorrect'}`;
+
+      const header = document.createElement('div');
+      header.className = 'q-result-header';
+
+      const badge = document.createElement('span');
+      badge.className = `badge ${correct ? 'correct' : 'incorrect'}`;
+      badge.textContent = correct ? 'Correct' : 'Incorrect';
+
+      const qNum = document.createElement('span');
+      qNum.className = 'q-num';
+      qNum.textContent = `Q${qi + 1}`;
+
+      header.appendChild(badge);
+      header.appendChild(qNum);
+
+      const prompt = document.createElement('div');
+      prompt.className = 'q-result-prompt';
+      prompt.textContent = q.prompt;
+
+      const typeLabel = document.createElement('div');
+      typeLabel.className = 'q-result-type';
+      typeLabel.textContent =
+        q.type === 'multiple-choice' ? 'Multiple Choice'
+        : q.type === 'multiple-answer' ? 'Multiple Answer'
+        : 'True / False';
+
+      const choiceList = document.createElement('div');
+      choiceList.className = 'result-choices';
+
+      q.choices.forEach((text, ci) => {
+        const isCorr = isChoiceCorrect(q, ci);
+        const isSel  = isChoiceSelected(q, answers[qi], ci);
+
+        const row = document.createElement('div');
+        row.className = 'result-choice';
+
+        if      (isCorr && isSel)   row.classList.add('rc-correct-selected');
+        else if (!isCorr && isSel)  row.classList.add('rc-wrong-selected');
+        else if (isCorr && !isSel)  row.classList.add('rc-correct-missed');
+
+        const icon = document.createElement('span');
+        icon.className = 'rc-icon';
+        icon.textContent = isCorr ? '✓' : (isSel ? '✗' : '·');
+
+        const label = document.createElement('span');
+        label.className = 'rc-text';
+        label.textContent = text;
+
+        row.appendChild(icon);
+        row.appendChild(label);
+        choiceList.appendChild(row);
+      });
+
+      card.appendChild(header);
+      card.appendChild(prompt);
+      card.appendChild(typeLabel);
+      card.appendChild(choiceList);
+      resultsEl.appendChild(card);
+    });
+
+    show(summaryPanel);
+  }
+
+  // ── Reset ──────────────────────────────────────────────────────────────────
+  resetBtn.addEventListener('click', () => {
+    show(editorPanel);
+  });
+</script>
+</body>
+</html>
